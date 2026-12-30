@@ -12,9 +12,12 @@ from pathlib import Path
 from functools import lru_cache
 from PySide6.QtCore import Qt,QRectF,QSize
 from PySide6.QtWidgets import QApplication
-from PySide6.QtGui import QPalette,QIcon,QIconEngine,QPixmap,QPainter
+from PySide6.QtGui import QColor,QPalette,QIcon,QIconEngine,QPixmap,QPainter
 from PySide6.QtSvg import QSvgRenderer
 from icon_art import ICON_KEYS,svg_source
+from ui_colors import color
+
+BUNDLED=Path(__file__).resolve().parent/'assets'/'icons'
 
 
 class VectorIconEngine(QIconEngine):
@@ -48,13 +51,9 @@ class VectorIconEngine(QIconEngine):
 
 
 def icon_colors():
-    palette=QApplication.palette();dark=palette.color(QPalette.Window).lightness()<128
-    return dict(ink=palette.color(QPalette.ButtonText).name(),panel=palette.color(QPalette.Base).name(),
-                accent='#68d7bd' if dark else '#147f78',warm='#efb55d' if dark else '#b96c1a',
-                muted='#91a6b4' if dark else '#7b8d97',red='#ef8b86' if dark else '#b64c45',
-                green='#68d7a3' if dark else '#238956',blue='#7fbbed' if dark else '#367fb5',
-                # Same hues as the viewport: bodies are blue, finished sketches purple.
-                body='#6fb7dd' if dark else '#2f86b3',sketch='#c0a4ef' if dark else '#7a5aa6')
+    """The colours of the built-in vector art, taken from the interface colours."""
+    return dict(ink=color('icon'),panel=color('panel'),accent=color('accent'),warm=color('handle'),muted=color('muted'),
+                red=color('error'),green=color('ok'),blue=color('construction'),body=color('body'),sketch=color('sketch'))
 
 
 @lru_cache(maxsize=256)
@@ -71,25 +70,30 @@ def pack_folders():
     if explicit:folders.append(Path(explicit))
     base=os.environ.get('LOCALAPPDATA') or os.environ.get('XDG_DATA_HOME') or str(Path.home()/'.local'/'share')
     folders.append(Path(base)/'SlothCAD'/'icons')
-    folders.append(Path(__file__).resolve().parent/'assets'/'icons')
+    folders.append(BUNDLED)
     return [folder for folder in folders if folder.is_dir()]
 
 
 @lru_cache(maxsize=512)
-def _pack_icon(kind,dark,folders):
+def _pack_icon(kind,dark,folders,tint=None):
+    """``tint``: colour for the line icons that come with SlothCAD; a user's own pack is shown as it is."""
     names=(kind+'-dark.png',kind+'.png') if dark else (kind+'.png',)
     for folder in folders:
         for name in names:
             path=os.path.join(folder,name)
             if os.path.exists(path):
                 pixmap=QPixmap(path)
-                if not pixmap.isNull():return QIcon(pixmap)
+                if pixmap.isNull():continue
+                if tint and Path(folder)==BUNDLED:
+                    painter=QPainter(pixmap);painter.setCompositionMode(QPainter.CompositionMode_SourceIn)
+                    painter.fillRect(pixmap.rect(),QColor(tint));painter.end()
+                return QIcon(pixmap)
     return None
 
 
 def icon(kind):
     folders=tuple(str(folder) for folder in pack_folders())
     if folders:
-        found=_pack_icon(kind,QApplication.palette().color(QPalette.Window).lightness()<128,folders)
+        found=_pack_icon(kind,QApplication.palette().color(QPalette.Window).lightness()<128,folders,color('icon'))
         if found is not None:return found
     return QIcon(_cached_icon(kind,tuple(sorted(icon_colors().items()))))

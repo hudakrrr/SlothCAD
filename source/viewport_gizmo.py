@@ -4,6 +4,7 @@ import os
 import threading
 import time
 import numpy as np
+from ui_colors import color as ui_color
 from PySide6.QtCore import Qt, QPointF, QRectF, QEvent, QTimer, QObject, Signal
 from PySide6.QtGui import QColor, QPen, QPolygonF, QPainterPath, QPainter, QBrush, QLinearGradient, QRadialGradient
 from PySide6.QtWidgets import QApplication, QDoubleSpinBox
@@ -39,7 +40,12 @@ def stroke_fast(p, path, color, dashed=False, glow=0, core=3):
         p.translate(dx, dy); p.drawPath(path); p.translate(-dx, -dy)
     p.restore()
 
-COLORS=('#ee6269','#4bc889','#579df4')
+AXIS_KEYS=('axis_x','axis_y','axis_z')
+
+
+def handle_color(kind,axis):
+    """Moves use the colour of their axis, every other handle the handle colour."""
+    return ui_color(AXIS_KEYS[axis] if kind in ('move','spacing') else 'handle')
 
 
 class _ExactSignals(QObject):
@@ -176,7 +182,7 @@ class ViewportGizmo:
         if kind in ('spacing','extrude') and self.state.get('labels'):label=tr(self.state['labels'][self.axis])
         elif kind=='spacing':label='XYZ'[self.axis]
         else:label='XYZ'[self.axis] if kind=='move' else tr(self.state['label'])
-        color=COLORS[self.axis] if kind in ('move','spacing') else '#f0ad45'
+        color=handle_color(kind,self.axis)
         self.editor.setPrefix(label+': ');self.editor.setToolTip(tr('Type a distance in mm; Tab switches axes. Apply keeps the change.'))
         self.editor.setStyleSheet(f'QDoubleSpinBox {{border: 2px solid {color}; border-radius: 6px; padding: 3px;}}')
         self.editor.show();self.editor.raise_();self.position_editor()
@@ -286,7 +292,7 @@ class ViewportGizmo:
         s=self.state
         if not s:return
         self.position_editor();w=self.workspace;p.save();p.setRenderHint(QPainter.Antialiasing,True)
-        color=QColor('#f0ad45' if s['kind'] in ('extrude','value') else '#5ebbd5' if s['kind']!='preview' else '#7fd1a8')
+        color=QColor(ui_color('preview'))
         path_key=(getattr(self,'serial',0),w.camera_key(),tuple(s['values']),s['symmetric'])
         def quick_path():
             """The cheap value-based preview. Built only when it is going to be shown: it used to
@@ -344,13 +350,13 @@ class ViewportGizmo:
         exact_drawn=False
         if usable:
             if exact[2] is not None:
-                self.exact_failed=exact[2];color=QColor('#e5534b')
+                self.exact_failed=exact[2];color=QColor(ui_color('error'))
             elif exact[1] is not None:
                 key=(w.camera_key(),exact[0])
                 if self.exact_path_key!=key:
                     self.exact_path=self.build_outline_path(exact[1]);self.exact_path_key=key
                 path=self.exact_path
-                if len(exact)>4 and exact[4]:color=QColor('#e5534b');self.exact_warning=True   # runs into an existing body
+                if len(exact)>4 and exact[4]:color=QColor(ui_color('error'));self.exact_warning=True   # runs into an existing body
                 # Big outlines (text, many holes) are stroked in one thin pass: the soft underlay
                 # and round joins cost far more than they add when thousands of segments are drawn.
                 heavy=path.elementCount()>1500
@@ -360,7 +366,7 @@ class ViewportGizmo:
         if not exact_drawn:path=quick_path()
         cut=getattr(self,'removed_path',None) if s.get('ghost') is not None else None
         if cut is not None and not cut.isEmpty() and path is not None:
-            stroke_fast(p,cut,QColor('#e5534b'),dashed=True,glow=60,core=2)
+            stroke_fast(p,cut,QColor(ui_color('error')),dashed=True,glow=60,core=2)
         if path is not None:
             if path.elementCount()>1500:
                 # Dash patterns over thousands of segments are very slow to stroke: a plain thin line.
@@ -369,14 +375,14 @@ class ViewportGizmo:
             else:stroke_fast(p,path,color,dashed=True,glow=60,core=2)
         handles=self.handles()
         for axis,(base,tip,unit) in enumerate(handles):
-            accent=QColor(COLORS[axis] if s['kind'] in ('move','spacing') else '#f0ad45')
+            accent=QColor(handle_color(s['kind'],axis))
             if s['kind'] in ('spacing','extrude') and s.get('labels'):label=tr(s['labels'][axis])
             elif s['kind']=='spacing':label='XYZ'[axis]
             else:label='XYZ'[axis] if s['kind']=='move' else tr(s['label'])
             self.draw_arrow(p,base,tip,accent,axis==self.axis,self.dragging and axis==self.axis,label)
         if not handles:
             p.restore();return
-        self.draw_anchor(p,handles[0][0],QColor(COLORS[self.axis] if s['kind'] in ('move','spacing') else '#f0ad45'))
+        self.draw_anchor(p,handles[0][0],QColor(handle_color(s['kind'],self.axis)))
         format_value=lambda value:f'{value:+.4f}'.rstrip('0').rstrip('.')
         if s['kind'] in ('spacing','extrude') and s.get('labels'):names=[tr(n) for n in s['labels']]
         elif s['kind']=='spacing':names=[tr(n) for n in 'XYZ']
@@ -391,10 +397,10 @@ class ViewportGizmo:
         if self.bar_rect is None or abs(self.bar_rect.right()-rect.right())>1:
             self.bar_rect=rect;self.position_editor()
         else:self.bar_rect=rect
-        p.setBrush(QColor('#e818232f'));p.setPen(Qt.NoPen);p.drawRoundedRect(rect,14,14)
-        accent=QColor(COLORS[self.axis] if s['kind'] in ('move','spacing') else '#f0ad45')
+        back=QColor(ui_color('badge'));back.setAlpha(232);p.setBrush(back);p.setPen(Qt.NoPen);p.drawRoundedRect(rect,14,14)
+        accent=QColor(handle_color(s['kind'],self.axis))
         p.setBrush(accent);p.drawEllipse(QPointF(rect.left()+14,rect.center().y()),4.5,4.5)
-        p.setPen(QColor('#eff6ff'));p.drawText(rect.adjusted(24,0,0,0),Qt.AlignCenter,values);p.restore()
+        p.setPen(QColor(ui_color('badge_text')));p.drawText(rect.adjusted(24,0,0,0),Qt.AlignCenter,values);p.restore()
 
     def build_outline_path(self,lines):
         """One painter path for many world-space polylines: a single projection call for all of
@@ -439,7 +445,7 @@ class ViewportGizmo:
         head=23. if active else 20.;half=10.5 if active else 9.
         neck=np.asarray(tip,float)-d*head;base=np.asarray(base,float);tip=np.asarray(tip,float)
         point=lambda v:QPointF(float(v[0]),float(v[1]))
-        dark=QColor('#10151c')
+        dark=QColor(ui_color('badge'))
         if active:
             glow=QColor(color);glow.setAlpha(120 if dragging else 75)
             p.setPen(QPen(glow,16 if dragging else 12,Qt.SolidLine,Qt.RoundCap));p.drawLine(point(base),point(neck))
@@ -461,13 +467,13 @@ class ViewportGizmo:
         metrics=p.fontMetrics();width=metrics.horizontalAdvance(text)+18;height=metrics.height()+6
         center=tip+d*(12+width/2*abs(d[0])+height/2*abs(d[1]))
         badge=QRectF(center[0]-width/2,center[1]-height/2,width,height)
-        p.setBrush(QColor(16,21,28,228));p.setPen(QPen(color,1.6));p.drawRoundedRect(badge,height/2,height/2)
-        p.setPen(QColor('#f4f8ff'));p.drawText(badge,Qt.AlignCenter,text)
+        back=QColor(ui_color('badge'));back.setAlpha(228);p.setBrush(back);p.setPen(QPen(color,1.6));p.drawRoundedRect(badge,height/2,height/2)
+        p.setPen(QColor(ui_color('badge_text')));p.drawText(badge,Qt.AlignCenter,text)
 
     def draw_anchor(self,p,base,color):
         """Round pivot where the arrows start, with a ring in the active axis colour."""
         centre=QPointF(float(base[0]),float(base[1]))
         p.setPen(Qt.NoPen);p.setBrush(QColor(0,0,0,70));p.drawEllipse(centre+QPointF(1.2,2),8,8)
-        ring=QRadialGradient(centre,9);ring.setColorAt(0,QColor('#ffffff'));ring.setColorAt(.55,QColor('#dce7f5'));ring.setColorAt(1,color)
-        p.setBrush(QBrush(ring));p.setPen(QPen(QColor('#10151c'),1.5));p.drawEllipse(centre,7.5,7.5)
+        ring=QRadialGradient(centre,9);ring.setColorAt(0,QColor('#ffffff'));ring.setColorAt(.55,QColor('#e6e6e6'));ring.setColorAt(1,color)
+        p.setBrush(QBrush(ring));p.setPen(QPen(QColor(ui_color('badge')),1.5));p.drawEllipse(centre,7.5,7.5)
         p.setBrush(color);p.setPen(Qt.NoPen);p.drawEllipse(centre,2.6,2.6)

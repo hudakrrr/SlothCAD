@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="1024" height="1024" viewBox="0 0 1024 1024">
+<title>SlothCAD</title>
+<defs><linearGradient id="ct" gradientUnits="userSpaceOnUse" x1="53" y1="445" x2="659" y2="445"><stop offset="0" stop-color="#ffc67e"/><stop offset="1" stop-color="#ff9f45"/></linearGradient><linearGradient id="cl" gradientUnits="userSpaceOnUse" x1="53" y1="445" x2="356" y2="970"><stop offset="0" stop-color="#fb9238"/><stop offset="1" stop-color="#e36f17"/></linearGradient><linearGradient id="cr" gradientUnits="userSpaceOnUse" x1="356" y1="620" x2="659" y2="795"><stop offset="0" stop-color="#cf5f0f"/><stop offset="1" stop-color="#a84706"/></linearGradient><linearGradient id="gear" gradientUnits="userSpaceOnUse" x1="320" y1="108" x2="880" y2="728"><stop offset="0" stop-color="#949494"/><stop offset="0.5" stop-color="#747474"/><stop offset="1" stop-color="#545454"/></linearGradient><linearGradient id="s1" gradientUnits="userSpaceOnUse" x1="221" y1="642" x2="862" y2="272"><stop offset="0" stop-color="#f4f5f6"/><stop offset="0.3" stop-color="#d3d6d9"/><stop offset="0.55" stop-color="#eceeef"/><stop offset="1" stop-color="#c6cacd"/></linearGradient><linearGradient id="s2" gradientUnits="userSpaceOnUse" x1="611" y1="297" x2="784" y2="437"><stop offset="0" stop-color="#dfe2e4"/><stop offset="1" stop-color="#a3a9ad"/></linearGradient><clipPath id="gearc"><path clip-rule="evenodd" d="M642.7,111.0 L686.6,25.7 L809.1,76.4 L779.8,167.9 L840.1,228.2 L931.6,198.9 L982.3,321.4 L897.0,365.3 L897.0,450.7 L982.3,494.6 L931.6,617.1 L840.1,587.8 L779.8,648.1 L809.1,739.6 L686.6,790.3 L642.7,705.0 L557.3,705.0 L513.4,790.3 L390.9,739.6 L420.2,648.1 L359.9,587.8 L268.4,617.1 L217.7,494.6 L303.0,450.7 L303.0,365.3 L217.7,321.4 L268.4,198.9 L359.9,228.2 L420.2,167.9 L390.9,76.4 L513.4,25.7 L557.3,111.0 Z M425,408 a175,175 0 1,0 350,0 a175,175 0 1,0 -350,0 Z"/></clipPath><clipPath id="tl"><path d="M356.0,270.0 L659.1,445.0 L356.0,620.0 L356.0,970.0 L52.9,795.0 L52.9,445.0 Z"/></clipPath><clipPath id="corner"><path d="M584.6,435.0 L693.7,372.0 L693.7,1069.0 L584.6,1132.0 Z"/></clipPath><filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="13"/></filter><filter id="soft2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter></defs>
+<g inkscape:groupmode="layer" inkscape:label="Gear" >
+<path inkscape:label="outline" d="M642.7,111.0 L686.6,25.7 L809.1,76.4 L779.8,167.9 L840.1,228.2 L931.6,198.9 L982.3,321.4 L897.0,365.3 L897.0,450.7 L982.3,494.6 L931.6,617.1 L840.1,587.8 L779.8,648.1 L809.1,739.6 L686.6,790.3 L642.7,705.0 L557.3,705.0 L513.4,790.3 L390.9,739.6 L420.2,648.1 L359.9,587.8 L268.4,617.1 L217.7,494.6 L303.0,450.7 L303.0,365.3 L217.7,321.4 L268.4,198.9 L359.9,228.2 L420.2,167.9 L390.9,76.4 L513.4,25.7 L557.3,111.0 Z M425,408 a175,175 0 1,0 350,0 a175,175 0 1,0 -350,0 Z" fill="#242424" stroke="#242424" stroke-width="22" stroke-linejoin="round" fill-rule="evenodd"/>
+<path inkscape:label="gear body" d="M642.7,111.0 L686.6,25.7 L809.1,76.4 L779.8,167.9 L840.1,228.2 L931.6,198.9 L982.3,321.4 L897.0,365.3 L897.0,450.7 L982.3,494.6 L931.6,617.1 L840.1,587.8 L779.8,648.1 L809.1,739.6 L686.6,790.3 L642.7,705.0 L557.3,705.0 L513.4,790.3 L390.9,739.6 L420.2,648.1 L359.9,587.8 L268.4,617.1 L217.7,494.6 L303.0,450.7 L303.0,365.3 L217.7,321.4 L268.4,198.9 L359.9,228.2 L420.2,167.9 L390.9,76.4 L513.4,25.7 L557.3,111.0 Z M425,408 a175,175 0 1,0 350,0 a175,175 0 1,0 -350,0 Z" fill="url(#gear)" fill-rule="evenodd"/>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="Shadow on gear" clip-path="url(#gearc)">
+<g filter="url(#soft)" opacity=".5"><path inkscape:label="shadow" d="M376.0,284.0 L679.1,459.0 L679.1,809.0 L376.0,984.0 L72.9,809.0 L72.9,459.0 Z" fill="#000" /><path inkscape:label="shadow" d="M626.6,691.0 L626.6,261.0 L661.3,241.0 L695.9,261.0 L773.8,216.0 L773.8,386.0 L721.9,426.0 L721.9,476.0 L652.6,676.0 Z" fill="#000" /><path inkscape:label="shadow" d="M245.6,541.0 L877.8,176.0 L877.8,296.0 L245.6,661.0 Z" fill="#000" /></g>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="Caliper behind cube" >
+
+</g>
+<g inkscape:groupmode="layer" inkscape:label="Cube" >
+<path inkscape:label="outline" d="M356.0,270.0 L659.1,445.0 L659.1,795.0 L356.0,970.0 L52.9,795.0 L52.9,445.0 Z" fill="#5c2a06" stroke="#5c2a06" stroke-width="22" stroke-linejoin="round" fill-rule="evenodd"/>
+<path inkscape:label="top" d="M356.0,270.0 L659.1,445.0 L356.0,620.0 L52.9,445.0 Z" fill="url(#ct)" />
+<path inkscape:label="left" d="M52.9,445.0 L356.0,620.0 L356.0,970.0 L52.9,795.0 Z" fill="url(#cl)" />
+<path inkscape:label="right" d="M356.0,620.0 L659.1,445.0 L659.1,795.0 L356.0,970.0 Z" fill="url(#cr)" />
+</g>
+<g inkscape:groupmode="layer" inkscape:label="Shadow on cube" clip-path="url(#tl)">
+<g filter="url(#soft2)" opacity=".36"><path inkscape:label="shadow" d="M232.6,530.0 L613.6,310.0 L613.6,430.0 L232.6,650.0 Z" fill="#000" /><path inkscape:label="shadow" d="M316.5,484.0 L316.5,854.0 L290.5,869.0 L212.6,774.0 L212.6,544.0 Z" fill="#000" /></g>
+</g>
+<g inkscape:groupmode="layer" inkscape:label="Caliper" >
+<path inkscape:label="outline" d="M610.6,667.0 L610.6,237.0 L645.3,217.0 L679.9,237.0 L757.8,192.0 L757.8,362.0 L705.9,402.0 L705.9,452.0 L636.6,652.0 Z" fill="#3d4043" stroke="#3d4043" stroke-width="22" stroke-linejoin="round" fill-rule="evenodd"/>
+<path inkscape:label="outline" d="M229.6,517.0 L861.8,152.0 L861.8,272.0 L229.6,637.0 Z" fill="#3d4043" stroke="#3d4043" stroke-width="22" stroke-linejoin="round" fill-rule="evenodd"/>
+<path inkscape:label="outline" d="M307.5,472.0 L307.5,842.0 L281.5,857.0 L203.6,762.0 L203.6,532.0 Z" fill="#3d4043" stroke="#3d4043" stroke-width="22" stroke-linejoin="round" fill-rule="evenodd"/>
+<path inkscape:label="beam" d="M229.6,517.0 L861.8,152.0 L861.8,272.0 L229.6,637.0 Z" fill="url(#s1)" />
+<path inkscape:label="fixed jaws" d="M307.5,472.0 L307.5,842.0 L281.5,857.0 L203.6,762.0 L203.6,532.0 Z" fill="url(#s1)" />
+<path inkscape:label="slider" d="M610.6,667.0 L610.6,237.0 L645.3,217.0 L679.9,237.0 L757.8,192.0 L757.8,362.0 L705.9,402.0 L705.9,452.0 L636.6,652.0 Z" fill="url(#s2)" />
+</g>
+<g inkscape:groupmode="layer" inkscape:label="Cube corner in front of the slider" clip-path="url(#corner)">
+<path inkscape:label="outline" d="M356.0,270.0 L659.1,445.0 L659.1,795.0 L356.0,970.0 L52.9,795.0 L52.9,445.0 Z" fill="#5c2a06" stroke="#5c2a06" stroke-width="22" stroke-linejoin="round" fill-rule="evenodd"/>
+<path inkscape:label="top" d="M356.0,270.0 L659.1,445.0 L356.0,620.0 L52.9,445.0 Z" fill="url(#ct)" />
+<path inkscape:label="left" d="M52.9,445.0 L356.0,620.0 L356.0,970.0 L52.9,795.0 Z" fill="url(#cl)" />
+<path inkscape:label="right" d="M356.0,620.0 L659.1,445.0 L659.1,795.0 L356.0,970.0 Z" fill="url(#cr)" />
+<g inkscape:groupmode="layer" inkscape:label="shadow" clip-path="url(#tl)">
+<g filter="url(#soft2)" opacity=".36"><path inkscape:label="shadow" d="M232.6,530.0 L613.6,310.0 L613.6,430.0 L232.6,650.0 Z" fill="#000" /><path inkscape:label="shadow" d="M316.5,484.0 L316.5,854.0 L290.5,869.0 L212.6,774.0 L212.6,544.0 Z" fill="#000" /></g>
+</g>
+</g>
+</svg>

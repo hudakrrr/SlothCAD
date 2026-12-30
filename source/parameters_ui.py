@@ -4,6 +4,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QTableWidget,QTableWidgetItem,QPushButton,
                                QDialogButtonBox,QLabel,QHeaderView)
 from legacy_model import ModelError
+from ui_colors import color as ui_color
 from i18n import tr
 
 
@@ -54,7 +55,7 @@ class ParametersUI:
                     if cell is None:continue
                     key=name.text().strip() if name is not None else ''
                     cell.setText(f'{values[key]:.6g}' if key in values else '')
-                status.setText(problem);status.setStyleSheet('color: #d65b55;' if problem else '')
+                status.setText(problem);status.setStyleSheet('color: '+ui_color('error')+';' if problem else '')
             finally:refreshing[0]=False
         for name,expression in self.doc.parameters.items():add_row(name,expression)
         table.itemChanged.connect(refresh_values);refresh_values()
@@ -73,7 +74,7 @@ class ParametersUI:
                 self.run_busy('Checking parameters…',lambda report:self.doc.preview(table_copy,progress=report,parameters=parameters))
                 changed=self.run_busy('Rebuilding model…',lambda report:self.doc.set_parameters(parameters,progress=report))
             except Exception as error:
-                status.setText(tr(str(error)));status.setStyleSheet('color: #d65b55;');return
+                status.setText(tr(str(error)));status.setStyleSheet('color: '+ui_color('error')+';');return
             dialog.accept()
             if changed:self.selected=None;self.refresh()
         buttons.accepted.connect(apply)

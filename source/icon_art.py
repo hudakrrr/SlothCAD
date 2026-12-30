@@ -1,12 +1,12 @@
 """Original CAD glyph geometry on a 32-unit canvas.
 
 Visual language (shared by every icon, so a tool reads at a glance):
-- Bodies are shaded isometric solids in the viewport's body blue.
-- Finished sketch profiles are purple, like sketches in the viewport.
-- Sketch geometry being drawn is teal with amber end/control points.
-- New material or the result of a tool is teal; the face, edge or point a tool
-  changes is amber; removed material is red and dashed.
-- Planes and axes are amber construction geometry; surfaces are thin blue sheets
+- Bodies are shaded isometric solids in the viewport's body colour.
+- Finished sketch profiles have the sketch colour, like sketches in the viewport.
+- Sketch geometry being drawn has the accent colour with lighter end/control points.
+- New material or the result of a tool has the accent colour; the face, edge or point a tool
+  changes has the handle colour; removed material is red and dashed.
+- Planes and axes have the handle colour; surfaces are thin sheets in the construction colour
   with iso-curves (no thickness), so they never look like solids.
 Geometry stays inside a two-unit safe area and uses no font glyphs. Artwork is
 drawn from scratch for SlothCAD; it follows common CAD conventions but copies no

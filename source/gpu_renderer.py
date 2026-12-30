@@ -38,6 +38,8 @@ in vec3 baseColor;
 flat in int materialId;
 in vec3 worldPos;
 uniform int highlighted;
+uniform vec3 highlightColor;
+uniform vec3 cutColor;
 uniform float ghost;
 uniform vec3 background;
 uniform vec4 clipPlane;      // keeps dot(position, xyz) <= w
@@ -59,9 +61,9 @@ void main() {
  float shade=finish==1 ? (0.24+0.76*brightness) : (finish==2 ? (0.55+0.45*brightness) : brightness);
  vec3 c=base*shade;
  if(finish==1){ float sparkle=pow(max(0.0,dot(n,normalize(vec3(-0.3,0.4,0.85)))),16.0); c+=vec3(0.28)*sparkle; }
- if(faceId==highlighted) c=mix(c,vec3(255,190,65)/255.0,0.45);
+ if(faceId==highlighted) c=mix(c,highlightColor,0.45);
  // Seen from inside through the cut: the back of the surface stands in for the cut face.
- if(clipOn>0.5 && !gl_FrontFacing) c=vec3(0.86,0.58,0.22);
+ if(clipOn>0.5 && !gl_FrontFacing) c=cutColor;
  c=mix(c,background,ghost);
  color=vec4(c,alpha);
 }'''
@@ -153,7 +155,7 @@ def mesh_data(vertices,triangles,face_ids,body_ids=None,body_colors=None,materia
         base=np.asarray(base_data,dtype=np.float32)
         if base.shape!=(len(triangles)*3,7):raise ValueError('Invalid precomputed GPU base mesh.')
     if not extended:return np.ascontiguousarray(base,dtype=np.float32)
-    if body_colors is None:body_colors=np.tile(np.array([[75,174,214]],dtype=float)/255.,(len(triangles),1))
+    if body_colors is None:body_colors=np.tile(np.array([[238,129,48]],dtype=float)/255.,(len(triangles),1))
     if material_codes is None:material_codes=np.zeros(len(triangles),dtype=float)
     return np.ascontiguousarray(np.column_stack((base,np.repeat(body_colors,3,axis=0),
         np.repeat(material_codes,3))),dtype=np.float32)
@@ -175,7 +177,7 @@ class GpuRenderer:
             if not self.program.addShaderFromSourceCode(kind,source):raise RuntimeError(self.program.log())
         if not self.program.link():raise RuntimeError(self.program.log())
         self.uniforms={name:self.program.uniformLocation(name) for name in
-            ('center','right','up','towards','projection','offset','highlighted','ghost','background','eye','clipPlane','clipOn','alphaPass')}
+            ('center','right','up','towards','projection','offset','highlighted','highlightColor','cutColor','ghost','background','eye','clipPlane','clipOn','alphaPass')}
         missing=[name for name,location in self.uniforms.items() if location<0]
         if missing:raise RuntimeError('Missing solid shader uniforms: '+', '.join(missing))
         self.vao=QOpenGLVertexArrayObject()
@@ -270,10 +272,10 @@ class GpuRenderer:
         # PySide can select the integer overload even for a Python float, causing
         # GL_INVALID_OPERATION when the shader uniform is float (Mesa/Qt 6.8).
         gl.glUniform1f(self.uniforms['ghost'],.55 if w.mode=='sketch' else 0.)
-        from themes import COLORS
+        from ui_colors import COLORS
         from PySide6.QtGui import QColor
-        color=QColor(COLORS[w.theme]['canvas'])
-        self.program.setUniformValue(self.uniforms['background'],QVector3D(color.redF(),color.greenF(),color.blueF()))
+        for name,key in (('background','canvas'),('highlightColor','highlight'),('cutColor','section')):
+            color=QColor(COLORS[w.theme][key]);self.program.setUniformValue(self.uniforms[name],QVector3D(color.redF(),color.greenF(),color.blueF()))
         eye=w.eye_distance() if hasattr(w,'eye_distance') else None
         gl.glUniform1f(self.uniforms['eye'],float(1./eye) if eye else 0.)
         plane=w.section_plane() if hasattr(w,'section_plane') else None

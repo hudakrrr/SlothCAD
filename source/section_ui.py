@@ -5,9 +5,9 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QFrame,QHBoxLayout,QLabel,QComboBox,QDoubleSpinBox,QCheckBox,QToolButton,QPushButton,
                                QInputDialog)
 from i18n import tr
+from ui_colors import color as ui_color
 
 AXES={'XY':(0.,0.,1.),'XZ':(0.,1.,0.),'YZ':(1.,0.,0.)}
-CAP_FILL='#f0ad45'
 
 
 def clip_mesh(vertices,triangles,normal,distance):
@@ -68,16 +68,17 @@ def paint_section(w,p):
     cap=w.section_cap_for(section)
     if facing and cap:
         p.save();p.setRenderHint(QPainter.Antialiasing,False)
-        fill=QColor(CAP_FILL);fill.setAlpha(225);p.setPen(Qt.NoPen)
+        fill=QColor(ui_color('section'));fill.setAlpha(225);p.setPen(Qt.NoPen)
         for triangles,_ in cap:
             screen=w.project(triangles.reshape(-1,3))[0].reshape(-1,3,2)
             p.setBrush(fill)
+            shade=fill.darker(190);shade.setAlpha(110)
             for tri in screen:p.drawPolygon(QPolygonF([QPointF(*tri[0]),QPointF(*tri[1]),QPointF(*tri[2])]))
-            hatch=QBrush(QColor(120,70,10,110),Qt.BDiagPattern);p.setBrush(hatch)
+            hatch=QBrush(shade,Qt.BDiagPattern);p.setBrush(hatch)
             for tri in screen:p.drawPolygon(QPolygonF([QPointF(*tri[0]),QPointF(*tri[1]),QPointF(*tri[2])]))
         p.setRenderHint(QPainter.Antialiasing,True)
         for _,edges in cap:
-            for edge in edges:w.draw_polyline(p,w.project(edge)[0],'#b96c1a',2)
+            for edge in edges:w.draw_polyline(p,w.project(edge)[0],fill.darker(170).name(),2)
         p.restore()
     handle=w.section_handle()
     if handle is None:return
@@ -85,11 +86,11 @@ def paint_section(w,p):
     frame=section.get('frame')
     if frame is not None:
         corners=w.project(np.asarray(frame,float))[0]
-        pen=QPen(QColor(CAP_FILL),1.4,Qt.DashLine);p.setPen(pen);p.setBrush(Qt.NoBrush)
+        pen=QPen(QColor(ui_color('section')),1.4,Qt.DashLine);p.setPen(pen);p.setBrush(Qt.NoBrush)
         p.drawPolygon(QPolygonF([QPointF(*c) for c in corners]))
     label=f"{tr('Section')}: {section.get('position',0.):+.3f}".rstrip('0').rstrip('.')+' mm'
-    w.gizmo.draw_arrow(p,base,tip,QColor(CAP_FILL),w.section_drag is not None,w.section_drag is not None,label)
-    w.gizmo.draw_anchor(p,base,QColor(CAP_FILL))
+    w.gizmo.draw_arrow(p,base,tip,QColor(ui_color('section')),w.section_drag is not None,w.section_drag is not None,label)
+    w.gizmo.draw_anchor(p,base,QColor(ui_color('section')))
 
 
 class SectionPanel(QFrame):
@@ -196,7 +197,7 @@ class SectionUI:
             panel.position.setValue(self.section_default(*panel.base()))
             panel.plane.blockSignals(False);panel.position.blockSignals(False)
             panel.show();panel.place();panel.apply()
-            self.show_status(tr('Section analysis · drag the arrow or type the position; the cut face is shown hatched in orange.'))
+            self.show_status(tr('Section analysis · drag the arrow or type the position; the cut face is shown hatched.'))
         else:
             self.section_panel.hide();self.workspace.section_face_picking=False;self.workspace.set_section(None)
         for button in (getattr(self,'section_button',None),getattr(self,'inspect_buttons',{}).get('section')):

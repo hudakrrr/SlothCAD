@@ -38,7 +38,7 @@ class SolidDisplayTests(unittest.TestCase):
         finally:
             if painter.isActive():painter.end()
         self.assertTrue(self.w.software_body_fallback);self.assertIn('simulated GPU draw failure',self.w.graphics_diagnostics())
-        self.assertTrue(np.any(self.w.face_buffer>=0));self.assertNotEqual(image.pixelColor(300,200),QColor(self.w.theme_color('#eaf0f5')))
+        self.assertTrue(np.any(self.w.face_buffer>=0));self.assertNotEqual(image.pixelColor(300,200),QColor(self.w.theme_color('canvas')))
     def test_software_body_renderer_is_created_only_when_needed(self):
         self.w.rasterizer=None;image=QImage(600,400,QImage.Format_ARGB32_Premultiplied);image.fill(0)
         p=QPainter(image);self.w.draw_software_body(p);p.end()

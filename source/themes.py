@@ -1,14 +1,25 @@
-"""SlothCAD's slate/ivory interface, independent of document display settings."""
+"""SlothCAD's light and dark interface themes, independent of document display settings.
+
+The colours themselves are in ui_colors.py."""
 import os
 from platform_support import settings as app_settings
 from PySide6.QtGui import QPalette,QColor
 
-COLORS={
- 'light':dict(ontick='#ffffff',shade='rgba(0,0,0,22)',bg='#f5f3ee',panel='#ffffff',bar='#e9e6df',text='#263538',muted='#67777a',border='#d2d9d5',accent='#147f78',hover='#e0efea',selected='#c3e6db',canvas='#edf2ee',grid='#ccd9d2',major='#b4c8bd',sketch='#7162a6',fill='#e7e1f0',active='#127d78',activefill='#d9eee6'),
- 'dark':dict(ontick='#10161d',shade='rgba(0,0,0,95)',bg='#171e24',panel='#202b33',bar='#11191f',text='#e2eceb',muted='#9eafba',border='#354651',accent='#68d7bd',hover='#2b4147',selected='#305650',canvas='#141d25',grid='#293944',major='#3b505c',sketch='#c0a4ef',fill='#302d46',active='#6cdec8',activefill='#203c3b')}
+from ui_colors import COLORS,activate,overrides,set_overrides
+
+def load_colors():
+    """Read the user's own colours (stored as JSON, only what differs from the defaults)."""
+    import json
+    try:values=json.loads(app_settings().value('appearance/colors','') or '{}')
+    except (TypeError,ValueError):values={}
+    set_overrides(values)
+
+def save_colors():
+    import json
+    settings=app_settings();settings.setValue('appearance/colors',json.dumps(overrides()));settings.sync()
 
 def load_theme():
-    settings=app_settings()
+    settings=app_settings();load_colors()
     value=settings.value('appearance/theme','dark')
     return value if value in COLORS else 'dark'
 
@@ -30,15 +41,15 @@ def tab_close_image(color):
     """A thin x for the project tabs' close buttons, in ``color``."""
     import tempfile
     folder=os.path.join(tempfile.gettempdir(),'slothcad-ui');os.makedirs(folder,exist_ok=True)
-    path=os.path.join(folder,'close-'+color.lstrip('#')+'.svg')
+    path=os.path.join(folder,'close3-'+color.lstrip('#')+'.svg')
     if not os.path.exists(path):
         with open(path,'w',encoding='utf-8') as handle:
-            handle.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8" fill="none" stroke="'+color+'" stroke-width="1.6" stroke-linecap="round"/></svg>')
+            handle.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" fill="none" stroke="'+color+'" stroke-width="1.5" stroke-linecap="round"/></svg>')
     return path.replace(chr(92),'/')
 
 
 def apply_theme(app,name):
-    c=COLORS[name];palette=QPalette()
+    activate(name);c=COLORS[name];palette=QPalette()
     for role,key in [(QPalette.Window,'bg'),(QPalette.Base,'panel'),(QPalette.AlternateBase,'bg'),(QPalette.Button,'bar'),(QPalette.WindowText,'text'),(QPalette.Text,'text'),(QPalette.ButtonText,'text'),(QPalette.Highlight,'selected'),(QPalette.HighlightedText,'text'),(QPalette.ToolTipBase,'panel'),(QPalette.ToolTipText,'text')]:palette.setColor(role,QColor(c[key]))
     palette.setColor(QPalette.Disabled,QPalette.Text,QColor(c['muted']));app.setPalette(palette)
     app.setStyleSheet('''
@@ -53,7 +64,7 @@ QPushButton {{ background: {panel}; border: 1px solid {border}; border-radius: 8
 QPushButton:hover, QToolButton:hover {{ background: {hover}; border-color: {accent}; }}
 QPushButton:checked, QToolButton:checked {{ background: {selected}; border-color: {accent}; }}
 QPushButton:checked {{ font-weight: 600; }}
-QPushButton#primary {{ background: {accent}; color: {bar}; border: none; font-weight: 600; }}
+QPushButton#primary {{ background: {accent}; color: {ontick}; border: none; font-weight: 600; }}
 QWidget#featureActions QPushButton {{ padding: 7px 8px; min-height: 20px; }}
 QToolButton {{ border: 1px solid transparent; border-radius: 9px; padding: 6px 9px; }}
 QToolButton:disabled, QPushButton:disabled {{ color: {muted}; }}
@@ -89,7 +100,7 @@ QTabBar#projectTabs {{ background: transparent; qproperty-drawBase: 0; }}
 QTabBar#projectTabs::tab {{ background: transparent; color: {text}; border: none; border-radius: 7px; padding: 0px 8px 0px 12px; margin: 2px 2px 2px 0; min-width: 112px; max-width: 230px; font-size: 12px; }}
 QTabBar#projectTabs::tab:hover:!selected {{ background: {hover}; color: {text}; }}
 QTabBar#projectTabs::tab:selected {{ background: {panel}; color: {text}; font-weight: 600; border-bottom: 2px solid {accent}; }}
-QTabBar#projectTabs::close-button {{ image: url({tabx}); subcontrol-position: right; margin: 0 0 0 6px; border-radius: 4px; padding: 3px; }}
+QTabBar#projectTabs::close-button {{ image: url({tabx}); subcontrol-position: right; width: 18px; height: 18px; margin: 0; border-radius: 5px; padding: 0; }}
 QTabBar#projectTabs::close-button:hover {{ image: url({tabx_hover}); background: {border}; }}
 QToolButton#newTab {{ background: transparent; color: {muted}; border: none; padding: 0; font-size: 17px; border-radius: 7px; margin: 3px 0; }}
 QToolButton#newTab:hover {{ background: {hover}; color: {text}; }}
@@ -152,4 +163,4 @@ QTreeWidget::indicator, QListWidget::indicator, QCheckBox::indicator {{ width: 1
 QTreeWidget::indicator:hover, QListWidget::indicator:hover, QCheckBox::indicator:hover {{ border-color: {accent}; }}
 QTreeWidget::indicator:checked, QListWidget::indicator:checked, QCheckBox::indicator:checked {{ background: {accent}; border-color: {accent}; image: url({tick}); }}
 QTreeWidget::indicator:disabled, QListWidget::indicator:disabled, QCheckBox::indicator:disabled {{ border-color: {border}; background: {bg}; }}
-'''.format(tick=check_image(c.get('ontick','#ffffff')),tabx=tab_close_image(c['muted']),tabx_hover=tab_close_image(c['text']),**c))
+'''.format(tick=check_image(c['ontick']),tabx=tab_close_image(c['muted']),tabx_hover=tab_close_image(c['text']),**c))

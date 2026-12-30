@@ -11,6 +11,7 @@ import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget,QHBoxLayout,QVBoxLayout,QPushButton,QToolButton,QCheckBox,QLabel,QFormLayout,QSizePolicy
 from legacy_model import ModelError
+from ui_colors import color as ui_color
 from i18n import tr
 
 
@@ -262,10 +263,10 @@ class SlotUI:
     @staticmethod
     def slot_style(active, filled):
         if active:
-            return 'QPushButton{text-align:left;padding:6px;border:2px solid #f0ad45;border-radius:6px;font-weight:bold;}'
+            return 'QPushButton{text-align:left;padding:6px;border:2px solid '+ui_color('accent')+';border-radius:6px;font-weight:bold;}'
         if filled:
-            return 'QPushButton{text-align:left;padding:5px;border:1px solid #3f9f6a;border-radius:6px;}'
-        return 'QPushButton{text-align:left;padding:5px;border:1px dashed #9aa5ae;border-radius:6px;}'
+            return 'QPushButton{text-align:left;padding:5px;border:1px solid '+ui_color('ok')+';border-radius:6px;}'
+        return 'QPushButton{text-align:left;padding:5px;border:1px dashed '+ui_color('muted')+';border-radius:6px;}'
 
     # inputs the program fills in by itself and that count as chosen (the only body, the last feature)
     AUTO_CHOSEN = ('targets', 'features')

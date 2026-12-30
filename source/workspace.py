@@ -12,7 +12,8 @@ from render_backend import Rasterizer
 from dimensions import values as dimension_values,constrain as dimension_constrain
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from gpu_renderer import GpuRenderer, surface_format, mesh_data
-from themes import COLORS,load_theme
+from themes import load_theme
+from ui_colors import COLORS
 from i18n import tr
 
 # Start-up view: a corner view with X running to the lower right.
@@ -242,11 +243,11 @@ class Workspace(WorkspaceBase):
         self.setToolTip('')
 
     def set_theme(self,name):
-        self.theme=name;self.background_key=None;self.plane_cache_key=None;self.text_cache.clear();self.update()
+        self.theme=name;self.background_key=None;self.plane_cache_key=None;self.text_cache.clear();self.layer_seen=None;self.layer_image=None
+        self.revision+=1;self.update()      # the renderers take the body colour from the theme
     def theme_color(self,color):
-        mapping={'#eaf0f5':'canvas','#526778':'muted','#cddae4':'grid','#bbcbd7':'major','#d2dee7':'grid',
-                 '#8d68ac':'sketch','#e8e1ef':'fill','#278fb2':'active','#087ba5':'active','#d6ebf3':'activefill'}
-        return COLORS[self.theme].get(mapping.get(color,''),color)
+        """The value of a named interface colour (see ui_colors.py); a plain ``#rrggbb`` is returned as it is."""
+        return COLORS[self.theme].get(color,color)
     def entity_at(self,pos):
         from geometry import nearest_on_entity
         point=self.local_at(pos,self.active_frame)
@@ -690,10 +691,11 @@ class Workspace(WorkspaceBase):
         return float(np.linalg.norm(point-(base+t*d)))<=12
     def body_material(self,index):
         value=self.materials.get(str(index),self.materials.get('default',{})) if isinstance(self.materials,dict) else {}
-        color=value.get('color','#4baed6') if isinstance(value,dict) else '#4baed6'
+        color=value.get('color') if isinstance(value,dict) else None
+        color=color or self.theme_color('body')
         finish=value.get('finish','matte') if isinstance(value,dict) else 'matte'
         try:q=QColor(color);rgb=np.array([q.red(),q.green(),q.blue()],dtype=float)
-        except Exception:rgb=np.array([75,174,214],dtype=float)
+        except Exception:rgb=np.array([238,129,48],dtype=float)
         code=float({'matte':0,'metallic':1,'wood':2}.get(finish,0))
         opacity=value.get('opacity',1.) if isinstance(value,dict) else 1.
         try:level=int(round(min(1.,max(.1,float(opacity)))*10))
@@ -1242,13 +1244,13 @@ class Workspace(WorkspaceBase):
 
     def paint_measure(self,p):
         if not self.measure_active:return
-        color=QColor('#55dce5' if self.theme=='dark' else '#087f95')
+        color=QColor(self.theme_color('measure'))
         for selection in self.measure_selection+([self.measure_hover] if self.measure_hover else []):
             for contour in selection.get('contours',[]):self.draw_polyline(p,self.project(contour)[0],color.name(),3)
             anchor=self.project([selection['anchor']])[0][0];p.setPen(QPen(color,2));p.setBrush(Qt.NoBrush);p.drawEllipse(QPointF(*anchor),5,5)
         if not self.measure_result or 'points' not in self.measure_result:return
         screen=self.project(self.measure_result['points'])[0];a,b=screen;direction=b-a;length=np.linalg.norm(direction)
-        p.setPen(QPen(QColor(self.theme_color('#eaf0f5')),5));p.drawLine(QPointF(*a),QPointF(*b))
+        p.setPen(QPen(QColor(self.theme_color('canvas')),5));p.drawLine(QPointF(*a),QPointF(*b))
         p.setPen(QPen(color,2));p.drawLine(QPointF(*a),QPointF(*b));p.setBrush(color)
         for point in (a,b):
             p.drawEllipse(QPointF(*point),3,3)
@@ -1256,7 +1258,7 @@ class Workspace(WorkspaceBase):
                 normal=np.array([-direction[1],direction[0]])/length*6;p.drawLine(QPointF(*(point-normal)),QPointF(*(point+normal)))
         text=f"{self.measure_result['distance']:.4f} mm";width=p.fontMetrics().horizontalAdvance(text)+18
         center=(a+b)/2;rect=QRectF(max(4,min(center[0]-width/2,self.width()-width-4)),max(4,min(center[1]-32,self.height()-30)),width,26)
-        p.setBrush(QColor(self.theme_color('#eaf0f5')));p.setPen(QPen(color,1));p.drawRoundedRect(rect,5,5);p.drawText(rect,Qt.AlignCenter,text)
+        p.setBrush(QColor(self.theme_color('canvas')));p.setPen(QPen(color,1));p.drawRoundedRect(rect,5,5);p.drawText(rect,Qt.AlignCenter,text)
 
     def edge_at(self,pos,visible_only=False):
         if not self.solid_edges:return None
@@ -1588,7 +1590,7 @@ class Workspace(WorkspaceBase):
     def paint_box(self,p):
         if self.box is None:return
         (x0,y0,x1,y1),crossing=self.box_rect()
-        color=QColor('#58c27d' if crossing else '#4a90e2')
+        color=QColor(self.theme_color('box_touch' if crossing else 'box_inside'))
         fill=QColor(color);fill.setAlpha(45)
         pen=QPen(color,1.5)
         if crossing:pen.setStyle(Qt.DashLine)
@@ -1890,7 +1892,7 @@ class Workspace(WorkspaceBase):
         self.rasterize();pixels=self.pixels;target=self.hover or self.selected_source
         if pixels is not None and target and target.get('type') in ('face','curved'):
             pixels=pixels.copy();mask=self.face_buffer==target['index']
-            pixels[mask,:3]=(pixels[mask,:3]*.55+np.array([255,190,65])*.45).astype(np.uint8)
+            pixels[mask,:3]=(pixels[mask,:3]*.55+np.array(QColor(self.theme_color('highlight')).getRgb()[:3])*.45).astype(np.uint8)
         if pixels is not None and self.mode=='sketch':
             pixels=pixels.copy();mask=self.face_buffer>=0
             pixels[mask,:3]=(pixels[mask,:3]*.45+np.array(QColor(COLORS[self.theme]['canvas']).getRgb()[:3])*.55).astype(np.uint8)
@@ -1905,8 +1907,8 @@ class Workspace(WorkspaceBase):
         key=(self.camera_key(),self.devicePixelRatioF(),self.font().toString(),self.theme)
         if key==self.plane_cache_key:return
         span=plane_selector_size(self.span);items=[];self.plane_polygons={}
-        for name,color,label in [('XY','#529fea','XY · Z normal'),('XZ','#63bd88','XZ · Y normal'),('YZ','#e99271','YZ · X normal')]:
-            screen=self.project_local([[0,0],[span,0],[span,span],[0,span]],base_frame(name))
+        for name,key_,label in [('XY','axis_z','XY · Z normal'),('XZ','axis_y','XZ · Y normal'),('YZ','axis_x','YZ · X normal')]:
+            screen=self.project_local([[0,0],[span,0],[span,span],[0,span]],base_frame(name));color=self.theme_color(key_)
             poly=QPolygonF([QPointF(*t) for t in screen]);self.plane_polygons[name]=poly
             items.append((name,color,label,poly,screen.mean(axis=0)))
         bounds=QRectF()
@@ -1933,18 +1935,18 @@ class Workspace(WorkspaceBase):
         for id_,name,frame in self.construction_items:
             o,u,v,n=axes(frame);size=max(5.,self.span*.22)
             if frame.get('axis'):
-                points=self.project([o-n*size,o+n*size])[0];self.draw_polyline(p,points,'#bc9544',1.5,dashed=True);xy=self.project([o+n*size])[0][0]
+                points=self.project([o-n*size,o+n*size])[0];self.draw_polyline(p,points,'construction',1.5,dashed=True);xy=self.project([o+n*size])[0][0]
             else:
                 points=self.project([o-u*size-v*size,o+u*size-v*size,o+u*size+v*size,o-u*size+v*size])[0]
                 poly=QPolygonF([QPointF(*q) for q in points]);self.construction_polygons[id_]=poly
                 lit=self.mode=='support' and bool(self.hover) and self.hover.get('type')=='construction' and self.hover.get('id')==id_
                 if lit:
                     # The plane under the cursor glows so it is clear which one a click will use.
-                    glow=QColor('#f0ad45');glow.setAlpha(70);p.setPen(QPen(QColor('#f0ad45'),3));p.setBrush(glow);p.drawPolygon(poly)
+                    glow=QColor(self.theme_color('hoverline'));glow.setAlpha(70);p.setPen(QPen(QColor(self.theme_color('hoverline')),3));p.setBrush(glow);p.drawPolygon(poly)
                 else:
-                    p.setPen(QPen(QColor('#bc9544'),1,Qt.DashLine));tint=QColor('#dbbd78');tint.setAlpha(22);p.setBrush(tint);p.drawPolygon(poly)
+                    p.setPen(QPen(QColor(self.theme_color('construction')),1,Qt.DashLine));tint=QColor(self.theme_color('construction'));tint.setAlpha(22);p.setBrush(tint);p.drawPolygon(poly)
                 xy=points[2]
-            p.setPen(QColor(self.theme_color('#9a762c')));self.static_text(p,float(xy[0]+4),float(xy[1]-4),name)
+            p.setPen(QColor(self.theme_color('construction')));self.static_text(p,float(xy[0]+4),float(xy[1]-4),name)
 
     def paint_body_fade(self,p):
         """Show the bodies in ``faded_bodies`` at about half opacity (a see-through look).
@@ -1965,7 +1967,7 @@ class Workspace(WorkspaceBase):
                     q=(a[k],b[k],c[k]) if area[k]>=0 else (a[k],c[k],b[k])    # one winding so the pieces unite
                     path.addPolygon(QPolygonF([QPointF(float(x),float(y)) for x,y in q]));path.closeSubpath()
             self.fade_key=key;self.fade_path=path
-        wash=QColor(self.theme_color('#eaf0f5'));wash.setAlpha(128)
+        wash=QColor(self.theme_color('canvas'));wash.setAlpha(128)
         p.save();p.setPen(Qt.NoPen);p.setBrush(wash);p.drawPath(self.fade_path);p.restore()
 
     def draw_sketch_layers(self,p):
@@ -1975,25 +1977,25 @@ class Workspace(WorkspaceBase):
             # One path per sketch and camera view (all loops projected in a single call):
             # hundreds of separate polygon draws per frame were the main cost of busy sketches.
             paths=self.sketch_paths(sketch,frame,loops,samples,closed)
-            tint=QColor(self.theme_color('#e8e1ef'));tint.setAlpha(128);p.fillPath(paths['fill'],tint)
+            tint=QColor(self.theme_color('fill'));tint.setAlpha(128);p.fillPath(paths['fill'],tint)
             dense=paths['outline'].elementCount()>3000
             if dense:p.setRenderHint(QPainter.Antialiasing,False)     # thousands of segments: crisp enough, much cheaper
-            p.setBrush(Qt.NoBrush);p.setPen(QPen(QColor(self.theme_color('#8d68ac')),2));p.drawPath(paths['outline'])
+            p.setBrush(Qt.NoBrush);p.setPen(QPen(QColor(self.theme_color('sketch')),2));p.drawPath(paths['outline'])
             if dense:p.setRenderHint(QPainter.Antialiasing,self.show_aa)
-            p.setBrush(Qt.NoBrush);p.setPen(QPen(QColor(self.theme_color('#8d68ac')),2));p.drawPath(paths['open'])
+            p.setBrush(Qt.NoBrush);p.setPen(QPen(QColor(self.theme_color('sketch')),2));p.drawPath(paths['open'])
             for x,y in paths['dots']:p.drawEllipse(QPointF(x,y),3,3)
         for sketch,frame in self.sketches:
             selected=[source for source in self.extrusion_selection if source.get('type')=='sketch' and source.get('sketch')==sketch.get('id')]
             if not selected:continue
             chosen=self.selected_profile_paths(sketch,frame,selected)
             if chosen is None:continue
-            tint=QColor('#ffc45c');tint.setAlpha(105);p.fillPath(chosen['fill'],tint)
+            tint=QColor(self.theme_color('selection_fill'));tint.setAlpha(105);p.fillPath(chosen['fill'],tint)
             p.setBrush(Qt.NoBrush)
             # A selection of many profiles is outlined in one thin pass: the wide glow is
             # stroked over thousands of segments and is not worth its cost there.
             dense=chosen['rings'].elementCount()+chosen['holes'].elementCount()>800
             if dense:p.setRenderHint(QPainter.Antialiasing,False)
-            for color,width,key in (('#d79b24',7,'rings'),('#f5d27a',3,'rings'),('#d79b24',6,'holes'),('#f5d27a',2,'holes')):
+            for color,width,key in (('selection',7,'rings'),('selection_core',3,'rings'),('selection',6,'holes'),('selection_core',2,'holes')):
                 if dense and width>3:continue
                 p.setPen(QPen(QColor(self.theme_color(color)),width,Qt.SolidLine,Qt.FlatCap,Qt.BevelJoin));p.drawPath(chosen[key])
             if dense:p.setRenderHint(QPainter.Antialiasing,self.show_aa)
@@ -2038,9 +2040,9 @@ class Workspace(WorkspaceBase):
         self.paint_body_fade(p)
         self.paint_grid_through_bodies(p)
         for sketch,frame in self.spatial_scenes:
-            for path in __import__('spatial_sketch').sampled(sketch,frame):self.draw_polyline(p,self.project(path)[0],'#8d68ac',2)
+            for path in __import__('spatial_sketch').sampled(sketch,frame):self.draw_polyline(p,self.project(path)[0],'sketch',2)
         self.paint_constructions(p)
-        self.stroke_outlines(p,[outline for index in self.solid_selected_faces if 0<=index<len(self.face_edges) for outline in self.face_edges[index]],'#d79b24',core=3)
+        self.stroke_outlines(p,[outline for index in self.solid_selected_faces if 0<=index<len(self.face_edges) for outline in self.face_edges[index]],'selection',core=3)
         if self.mode=='support' or (self.slot_accept is not None and 'plane' in self.slot_accept):
             self.prepare_planes()
             selected=self.hover.get('plane') if self.hover else None
@@ -2055,7 +2057,7 @@ class Workspace(WorkspaceBase):
                 loops,samples,closed=self.cached_sketch(sketch)
                 paths=self.sketch_paths(sketch,frame,loops,samples,closed)
                 for (ids,_),screen in zip(loops,paths['loop_screens']):
-                    if target.get('entities')==ids or ids in target.get('holes',[]):self.draw_polyline(p,screen,'#cb8b21',2,True)
+                    if target.get('entities')==ids or ids in target.get('holes',[]):self.draw_polyline(p,screen,'hoverline',2,True)
         # Persistent multi-extrude selection: selected profiles remain visibly lit
         # even after the mouse moves to another source.
         if target and target.get('type')=='sketch':
@@ -2064,14 +2066,14 @@ class Workspace(WorkspaceBase):
                 if sketch['id']!=target.get('sketch'):continue
                 for profile in self.cached_profiles(sketch):
                     if frozenset(profile['entities'])==wanted:
-                        tint=QColor('#ffc45c');tint.setAlpha(55)
+                        tint=QColor(self.theme_color('selection_fill'));tint.setAlpha(55)
                         p.fillPath(self.profile_path(profile,frame),tint)
         selected_faces={source.get('index') for source in self.extrusion_selection if source.get('type')=='face' and source.get('index') is not None}
         picked=[edge for index in selected_faces if 0<=index<len(self.face_edges) for edge in self.face_edges[index]]
-        self.stroke_outlines(p,picked,'#d79b24',core=1,glow=110)
-        self.stroke_outlines(p,picked,'#f5d27a',core=3)
+        self.stroke_outlines(p,picked,'selection',core=1,glow=110)
+        self.stroke_outlines(p,picked,'selection_core',core=3)
         if target and target.get('type') in ('face','curved'):
-            self.stroke_outlines(p,self.face_edges[target['index']],'#cb8b21',core=2)
+            self.stroke_outlines(p,self.face_edges[target['index']],'hoverline',core=2)
         if self.mode=='edge':
             hover_index=target.get('index') if target and target.get('type')=='edge' else None
             hovered=set(self.edge_group(hover_index)) if hover_index is not None else set()
@@ -2086,26 +2088,26 @@ class Workspace(WorkspaceBase):
                     path.moveTo(float(segment[0][0]),float(segment[0][1]))
                     for x,y in segment[1:]:path.lineTo(float(x),float(y))
                 from viewport_gizmo import stroke_fast
-                stroke_fast(p,path,QColor(self.theme_color('#cb8b21')),core=3 if width==3 else 2)
+                stroke_fast(p,path,QColor(self.theme_color('selection' if width==3 else 'hoverline')),core=3 if width==3 else 2)
         if self.mode=='sketch' and self.active:
             loops,samples,_=self.cached_sketch(self.active)
             path=self.sketch_fill_path(loops,self.active_frame)
-            tint=QColor(self.theme_color('#d6ebf3'));tint.setAlpha(128);p.fillPath(path,tint)
+            tint=QColor(self.theme_color('activefill'));tint.setAlpha(128);p.fillPath(path,tint)
             for i,ent,points in samples:
-                color='#d79b24' if i==self.selected_entity or i in self.pattern_selection else ('#c78bda' if i==self.pattern_axis else ('#2f8f5b' if ent.get('id') in self.constrained_entities else '#087ba5'))
+                color='selection' if i==self.selected_entity or i in self.pattern_selection else ('reference' if i==self.pattern_axis else ('ok' if ent.get('id') in self.constrained_entities else 'drawing'))
                 screen=self.project_local(points,self.active_frame);self.draw_polyline(p,screen,color,2,dashed=ent.get('construction',False))
                 for pt in [ent.get('a'),ent.get('b'),ent.get('center'),ent.get('major'),ent.get('control'),ent.get('p')]:
                     if pt is not None:
-                        x,y=self.project_local([pt],self.active_frame)[0];p.setBrush(QColor(color));p.drawEllipse(QPointF(x,y),3,3)
+                        x,y=self.project_local([pt],self.active_frame)[0];p.setBrush(QColor(self.theme_color(color)));p.drawEllipse(QPointF(x,y),3,3)
             from constraint_ui import paint_constraints
             paint_constraints(self,p)
             if not self.measure_active:self.paint_preview(p)
             self.paint_text_box(p)
         if self.pattern_center is not None and self.mode=='sketch':
             x,y=self.project_local([self.pattern_center],self.active_frame)[0]
-            p.setPen(QPen(QColor('#e3a645'),2));p.setBrush(Qt.NoBrush);p.drawEllipse(QPointF(x,y),6,6)
+            p.setPen(QPen(QColor(self.theme_color('construction')),2));p.setBrush(Qt.NoBrush);p.drawEllipse(QPointF(x,y),6,6)
             p.drawLine(QPointF(x-10,y),QPointF(x+10,y));p.drawLine(QPointF(x,y-10),QPointF(x,y+10))
-        p.setPen(QColor(self.theme_color('#526778')))
+        p.setPen(QColor(self.theme_color('muted')))
         title={'model':'MODEL · one workspace','support':'CREATE SKETCH · select an origin plane or planar body face','extrude':'EXTRUDE · select one or more sketch profiles or planar faces','edge':'EDGE SELECT · click one or more edges','sketch':f'SKETCH · {self.tool.upper()} · {self.adaptive_grid_step(22):g} mm grid'}[self.mode]
         if self.extrude_selecting:title=f'EXTRUDE · {len(self.extrusion_selection)} SOURCE'+('' if len(self.extrusion_selection)==1 else 'S')+' SELECTED'
         if self.mode=='sketch' and self.tool in self.SELECTION_TOOLS:
@@ -2113,7 +2115,7 @@ class Workspace(WorkspaceBase):
             title=f'SKETCH · {self.tool.upper()} · {stage_title}'
         if self.measure_active:title='Measure'
         self.static_text(p,18,28,tr(title))
-        help_={'model':'Left drag: orbit   Right drag: pan   Wheel: zoom', 'support':'Blue: XY   Green: XZ   Orange: YZ   ·   Use plane buttons if a plane is edge-on',
+        help_={'model':'Left drag: orbit   Right drag: pan   Wheel: zoom', 'support':'Click a plane or a flat body face   ·   Use plane buttons if a plane is edge-on',
                'extrude':'Click profiles/faces to toggle selection · all selected sources use the same depth',
                'edge':'Click edges to toggle selection · select several, then Apply in the right panel',
                'sketch':'Type: exact size · Tab: next field · Enter: place · L/R/C/A: draw · T: trim · X: guides · Esc: cancel'}[self.mode]
@@ -2142,15 +2144,15 @@ class Workspace(WorkspaceBase):
         self.paint_view_cube(p)
 
         for path in getattr(self,'reference_highlight',[]):
-            self.draw_polyline(p,self.project(path)[0],'#dd76cf',3)
+            self.draw_polyline(p,self.project(path)[0],'reference',3)
         if self.slot_accept is not None and self.hover:
             if self.hover.get('type')=='curve':
-                for points in self.hover.get('lines',[]):self.draw_polyline(p,self.project_local(points,self.hover['frame']),'#f0ad45',4)
+                for points in self.hover.get('lines',[]):self.draw_polyline(p,self.project_local(points,self.hover['frame']),'hoverline',4)
             elif self.hover.get('type')=='edge' and 0<=self.hover.get('index',-1)<len(self.solid_edges):
-                self.stroke_outlines(p,[self.solid_edges[self.hover['index']][1]],'#cb8b21',core=3)
+                self.stroke_outlines(p,[self.solid_edges[self.hover['index']][1]],'hoverline',core=3)
         if self.path_picking and self.path_hover:
             for points in self.path_hover['lines']:
-                self.draw_polyline(p,self.project_local(points,self.path_hover['frame']),'#f0ad45',4)
+                self.draw_polyline(p,self.project_local(points,self.path_hover['frame']),'hoverline',4)
         self.paint_box(p)
         from section_ui import paint_section
         paint_section(self,p)
@@ -2168,7 +2170,7 @@ class Workspace(WorkspaceBase):
             image=buffers[slot]
             if image is None or image.width()!=width or image.height()!=height or image.devicePixelRatio()!=ratio:
                 image=QImage(width,height,QImage.Format_RGB32);image.setDevicePixelRatio(ratio);buffers[slot]=image
-            self.background_slot=slot;image.fill(QColor(self.theme_color('#eaf0f5')))
+            self.background_slot=slot;image.fill(QColor(self.theme_color('canvas')))
             painter=QPainter(image);painter.setFont(self.font());painter.setRenderHint(QPainter.Antialiasing,self.show_aa)
             if self.show_grid:
                 if self.mode=='sketch':self.paint_grid(painter)
@@ -2213,19 +2215,19 @@ class Workspace(WorkspaceBase):
             return text.rstrip('0').rstrip('.') if '.' in text else text
         return f'{value:.6g}'
 
-    AXIS_COLORS=('#d0545c','#3fa468','#4b86d8')      # world X, Y, Z
+    AXIS_COLORS=('axis_x','axis_y','axis_z')      # world X, Y, Z
 
     def plane_axis_color(self,vector):
         """The plain colour of an axis line and its ticks; only the numbers adapt to the theme."""
-        return self.AXIS_COLORS[int(np.argmax(np.abs(np.asarray(vector,float))))]
+        return self.theme_color(self.AXIS_COLORS[int(np.argmax(np.abs(np.asarray(vector,float))))])
 
     def axis_color(self,vector):
         """The colour of the world axis ``vector`` points along, readable on the current canvas.
 
         Lightened on dark themes and darkened on light ones so numbers and ticks stay visible.
         """
-        base=QColor(self.AXIS_COLORS[int(np.argmax(np.abs(np.asarray(vector,float))))])
-        dark_canvas=QColor(COLORS[self.theme].get('canvas','#eaf0f5')).lightness()<128
+        base=QColor(self.plane_axis_color(vector))
+        dark_canvas=QColor(COLORS[self.theme]['canvas']).lightness()<128
         mix,target=(.5,255) if dark_canvas else (.32,0)
         return QColor(*[int(round(c*(1-mix)+target*mix)) for c in (base.red(),base.green(),base.blue())])
 
@@ -2293,14 +2295,14 @@ class Workspace(WorkspaceBase):
         step=self.adaptive_grid_step(24)
         low,high,minor,major=self.grid_segments(center-extent,center+extent,step,finite=True)
         if lines:
-            self.draw_segments(p,minor,frame,'#cddae4')
-            self.draw_segments(p,major,frame,'#bbcbd7')
+            self.draw_segments(p,minor,frame,'grid')
+            self.draw_segments(p,major,frame,'major')
         # One closed path gives the four sides identical corners and no overhang.
         corners=[[low[0],low[1]],[high[0],low[1]],[high[0],high[1]],[low[0],high[1]]]
         screen=self.project_local(corners,frame);border=QPainterPath()
         border.moveTo(float(screen[0,0]),float(screen[0,1]))
         for x,y in screen[1:]:border.lineTo(float(x),float(y))
-        border.closeSubpath();p.setPen(QPen(QColor(self.theme_color('#bbcbd7')),1));p.drawPath(border)
+        border.closeSubpath();p.setPen(QPen(QColor(self.theme_color('major')),1));p.drawPath(border)
         if self.show_axes:
             cu,cv=self.plane_axis_color(u),self.plane_axis_color(v)
             if lines and low[1]<=0<=high[1]:self.draw_segments(p,[[[low[0],0],[high[0],0]]],frame,cu,1.4)
@@ -2315,8 +2317,8 @@ class Workspace(WorkspaceBase):
         step=self.adaptive_grid_step(22)
         low,high,minor,major=self.grid_segments(np.min(corners,axis=0),np.max(corners,axis=0),step)
         if lines:
-            self.draw_segments(p,minor,frame,'#d2dee7')
-            self.draw_segments(p,major,frame,'#bbcbd7')
+            self.draw_segments(p,minor,frame,'grid')
+            self.draw_segments(p,major,frame,'major')
         if self.show_axes:
             o,u,v,n=self.frame_axes(frame)
             if lines:
@@ -2370,15 +2372,14 @@ class Workspace(WorkspaceBase):
         self.begin_camera_transition(start);self.update()
 
     def paint_view_cube(self,p):
-        dark=QColor(COLORS[self.theme].get('canvas','#eaf0f5')).lightness()<128
-        base=QColor('#dfe8f2') if dark else QColor('#51606f')
+        base=QColor(self.theme_color('cube'))
         hover=getattr(self,'cube_hover',None)
         p.save();p.setRenderHint(QPainter.Antialiasing,True)
         faces=self.cube_faces()
         for face in faces:
             visible=face['depth']>.02
             fill=QColor(base);fill.setAlpha(128 if visible else 34)      # 50 % opacity box
-            if visible and face['name']==hover:fill=QColor('#f0ad45');fill.setAlpha(170)
+            if visible and face['name']==hover:fill=QColor(self.theme_color('accent'));fill.setAlpha(170)
             edge=QColor(base);edge.setAlpha(210 if visible else 90)
             p.setPen(QPen(edge,1.2));p.setBrush(fill);p.drawPolygon(face['polygon'])
         # The axes run along the box's edges from its lowest corner and stick out past it
@@ -2388,16 +2389,15 @@ class Workspace(WorkspaceBase):
             def screen(world):
                 w=np.asarray(world,float);return origin+np.array([rot[0]@w,-(rot[1]@w)])*h
             corner=np.array([-1.,-1.,-1.])
-            for axis,color,label in [(0,'#ed5b5b','X'),(1,'#6fd17f','Y'),(2,'#5b9bf0','Z')]:
+            for axis,color,label in [(0,'axis_x','X'),(1,'axis_y','Y'),(2,'axis_z','Z')]:
                 direction=np.zeros(3);direction[axis]=1.
                 start=screen(corner);tip=screen(corner+direction*2.7)
-                p.setPen(QPen(QColor(color),2.2));p.drawLine(QPointF(*start),QPointF(*tip))
+                p.setPen(QPen(QColor(self.theme_color(color)),2.2));p.drawLine(QPointF(*start),QPointF(*tip))
                 away=tip-start;norm=float(np.linalg.norm(away));away=away/norm if norm>1e-6 else np.array([0.,-1.])
                 p.drawText(QPointF(*(tip+away*7-np.array([3.,-4.]))),label)
         # Face names, drawn flat on the visible faces.
         font=QFont(self.font());font.setPixelSize(40);font.setBold(True)
-        text_color=QColor('#ffffff') if not dark else QColor('#0e1620')
-        text_color=QColor('#10161d') if dark else QColor('#ffffff')
+        text_color=QColor('#171717' if base.lightness()>=128 else '#ffffff')
         for face in faces:
             if face['depth']<=.25:continue
             cache=self.__dict__.setdefault('cube_text_cache',{})
@@ -2447,7 +2447,7 @@ class Workspace(WorkspaceBase):
             return o+local[:,:,0:1]*u+local[:,:,1:2]*v
         def rgb(color):
             c=QColor(self.theme_color(color));return (c.redF(),c.greenF(),c.blueF())
-        groups=[(rgb('#cddae4'),world(minor)),(rgb('#bbcbd7'),world(major))]
+        groups=[(rgb('grid'),world(minor)),(rgb('major'),world(major))]
         if self.show_axes:
             for vector,segment in ((u,[[[low[0],0],[high[0],0]]] if low[1]<=0<=high[1] else []),(v,[[[0,low[1]],[0,high[1]]]] if low[0]<=0<=high[0] else [])):
                 if len(segment):
@@ -2514,11 +2514,11 @@ class Workspace(WorkspaceBase):
             path=QPainterPath();path.setFillRule(Qt.OddEvenFill)
             for loop in box['loops']:
                 path.addPolygon(QPolygonF([QPointF(*pt) for pt in self.project_local(loop,frame)]));path.closeSubpath()
-            tint=QColor('#087ba5');tint.setAlpha(70);p.fillPath(path,tint)
-            for loop in box['loops']:self.draw_polyline(p,self.project_local(loop,frame),'#087ba5',1.5,True)
+            tint=QColor(self.theme_color('drawing'));tint.setAlpha(70);p.fillPath(path,tint)
+            for loop in box['loops']:self.draw_polyline(p,self.project_local(loop,frame),'drawing',1.5,True)
         ring=[[x0,y0],[x1,y0],[x1,y1],[x0,y1],[x0,y0]]
-        self.draw_polyline(p,self.project_local(ring,frame),'#c45c62' if warn else '#bd8625',2,dashed=True)
-        p.setPen(Qt.NoPen);p.setBrush(QColor('#c45c62' if warn else '#bd8625'))
+        self.draw_polyline(p,self.project_local(ring,frame),'error' if warn else 'preview',2,dashed=True)
+        p.setPen(Qt.NoPen);p.setBrush(QColor(self.theme_color('error' if warn else 'preview')))
         for corner in ring[:4]:
             x,y=self.project_local([corner],frame)[0];p.drawRect(QRectF(x-3,y-3,6,6))
 
@@ -2529,7 +2529,7 @@ class Workspace(WorkspaceBase):
             screen=self.project_local([self.cursor],self.active_frame)[0];index=self.entity_at(QPointF(*screen))
             if index is not None:
                 edge=trim_entities(self.active['entities'],index,self.cursor,preview=True)
-                self.draw_polyline(p,self.project_local(sample(edge),self.active_frame),'#c45c62',3)
+                self.draw_polyline(p,self.project_local(sample(edge),self.active_frame),'error',3)
             return
         points=self.points+[self.cursor.tolist()]
         try:
@@ -2568,10 +2568,10 @@ class Workspace(WorkspaceBase):
             elif self.tool=='spline' and self.points:preview=sample(entity('spline',basis='bspline',points=self.points+[self.cursor.tolist()]),64)
             elif self.tool=='conic' and len(self.points)==2:preview=sample(entity('conic',a=self.points[0],b=self.points[1],control=self.cursor.tolist()),64)
             else:preview=points
-            self.draw_polyline(p,self.project_local(preview,self.active_frame),'#bd8625',2,dashed=self.construction_mode)
+            self.draw_polyline(p,self.project_local(preview,self.active_frame),'preview',2,dashed=self.construction_mode)
         except Exception:
-            if len(points)>=2:self.draw_polyline(p,self.project_local(points,self.active_frame),'#c45c62',1)
-        x,y=self.project_local([self.cursor],self.active_frame)[0];p.setPen(QPen(QColor('#d79b24'),2));p.setBrush(Qt.NoBrush);p.drawEllipse(QPointF(x,y),5,5)
+            if len(points)>=2:self.draw_polyline(p,self.project_local(points,self.active_frame),'error',1)
+        x,y=self.project_local([self.cursor],self.active_frame)[0];p.setPen(QPen(QColor(self.theme_color('selection')),2));p.setBrush(Qt.NoBrush);p.drawEllipse(QPointF(x,y),5,5)
         dims=self.live_dimensions(self.points,self.cursor)
         for i,(label,value,unit) in enumerate(dims):
             active=i==self.dimension_index
@@ -2581,15 +2581,15 @@ class Workspace(WorkspaceBase):
             width=p.fontMetrics().horizontalAdvance(text)+18;bx=max(4,min(x+14,self.width()-width-4));by=max(4,min(y+16+i*32,self.height()-len(dims)*32-4+i*32))
             rect=QRectF(bx,by,width,27)
             if active:
-                glow=QColor('#278fb2')
+                glow=QColor(self.theme_color('drawing'))
                 for spread,alpha in ((8,28),(5,40),(2,65)):
                     tint=QColor(glow);tint.setAlpha(alpha)
                     p.setPen(Qt.NoPen);p.setBrush(tint)
                     p.drawRoundedRect(rect.adjusted(-spread,-spread,spread,spread),7,7)
-                active_fill=QColor('#278fb2');active_fill.setAlpha(32)
+                active_fill=QColor(self.theme_color('drawing'));active_fill.setAlpha(32)
                 p.setBrush(active_fill);p.setPen(Qt.NoPen);p.drawRoundedRect(rect.adjusted(-1,-1,1,1),5,5)
             p.setBrush(QColor(COLORS[self.theme]['canvas']))
-            p.setPen(QPen(QColor('#278fb2' if active else '#8d68ac'),2.6 if active else 1.5))
+            p.setPen(QPen(QColor(self.theme_color('drawing' if active else 'sketch')),2.6 if active else 1.5))
             p.drawRoundedRect(rect,4,4)
             p.setPen(QColor(COLORS[self.theme]['text']));p.drawText(QPointF(bx+8,by+18),text)
 

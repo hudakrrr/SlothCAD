@@ -12,6 +12,7 @@ import tempfile
 import threading
 from collections import OrderedDict
 from platform_support import replace_file,set_mode
+from ui_colors import color as ui_color
 import cadquery as cq
 import numpy as np
 from legacy_model import ModelError, number, positive, new_feature, profile_solid
@@ -1045,7 +1046,7 @@ class Document:
         if not isinstance(views,dict) or any(not isinstance(k,str) or not isinstance(v,dict) for k,v in views.items()):raise ModelError('Invalid saved views.')
         def valid_material(value):
             opacity=value.get('opacity',1.) if isinstance(value,dict) else 1.
-            return (isinstance(value,dict) and isinstance(value.get('color','#4baed6'),str) and value.get('finish','matte') in ('matte','metallic','wood')
+            return (isinstance(value,dict) and isinstance(value.get('color',''),str) and value.get('finish','matte') in ('matte','metallic','wood')
                     and isinstance(opacity,(int,float)) and not isinstance(opacity,bool) and 0<opacity<=1)
         if 'default_material' in display and not valid_material(display['default_material']):raise ModelError('Invalid default body appearance.')
         materials=display.get('materials',{})
@@ -1077,11 +1078,11 @@ class Document:
         """``(r, g, b)`` in 0..1 of a body's appearance."""
         default=self.display.get('default_material',{}) if isinstance(self.display,dict) else {}
         material=(self.display.get('materials',{}) if isinstance(self.display,dict) else {}).get(str(index),default)
-        text=material.get('color','#4baed6') if isinstance(material,dict) else '#4baed6'
+        text=(material.get('color') if isinstance(material,dict) else None) or ui_color('body')
         try:
             text=text.lstrip('#');return tuple(int(text[i:i+2],16)/255. for i in (0,2,4))
         except (ValueError,IndexError):
-            return (75/255.,174/255.,214/255.)
+            text=ui_color('body');return tuple(int(text[i:i+2],16)/255. for i in (1,3,5))
 
     def export_items(self,visible_only=False):
         """``[(name, shape, (r, g, b))]`` of what an export contains: solids, then open surfaces."""

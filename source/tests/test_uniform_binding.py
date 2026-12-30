@@ -31,6 +31,6 @@ class UniformBindingTests(unittest.TestCase):
             def glUniform1f(self,location,value):
                 calls.append(location);self.ghost=value
         renderer=object.__new__(GpuRenderer);renderer.gl=GL();renderer.program=Program();renderer.vao=Noop();renderer.buffer=Noop();renderer.revision=1;renderer.count=3;renderer.info={}
-        names=('center','right','up','towards','projection','offset','highlighted','ghost','background','eye','clipPlane','clipOn','alphaPass');renderer.uniforms=dict(zip(names,range(13)))
+        names=('center','right','up','towards','projection','offset','highlighted','ghost','background','eye','clipPlane','clipOn','alphaPass','highlightColor','cutColor');renderer.uniforms=dict(zip(names,range(15)))
         w=SimpleNamespace(width=lambda:600,height=lambda:400,devicePixelRatioF=lambda:1,defaultFramebufferObject=lambda:1,show_aa=True,triangles=np.array([[0,1,2]]),revision=1,rotation=lambda:np.eye(3),scale=lambda:5,span=20,vertices=np.array([[0,0,0],[1,0,0],[0,1,0]]),center=np.array([0,0,5]),pan=np.array([0,0]),hover=None,selected_source=None,mode='model',theme='dark')
-        renderer.draw(w);self.assertEqual(calls,list(range(9))+[9,11,12]);self.assertEqual(renderer.info['drawn vertices'],3);self.assertEqual(renderer.gl.highlight,-1)
+        renderer.draw(w);self.assertEqual(calls,list(range(9))+[13,14,9,11,12]);self.assertEqual(renderer.info['drawn vertices'],3);self.assertEqual(renderer.gl.highlight,-1)

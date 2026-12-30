@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QDoubleSpinBox, QFontCom
 
 from i18n import tr
 from legacy_model import ModelError
+from ui_colors import color as ui_color
 
 
 def alignment_icon(kind, color):
@@ -107,7 +108,7 @@ class TextUI:
         if info.overflow_y:
             warning.append(tr('The text is taller than the box.'))
         label.setText(' · '.join(parts) + (('\n⚠ ' + ' '.join(warning)) if warning else ''))
-        label.setStyleSheet('color:#c45c62;' if warning else '')
+        label.setStyleSheet('color:'+ui_color('error')+';' if warning else '')
 
     def text_set(self, **values):
         """Change style fields, remember them for the next box and refresh the preview."""

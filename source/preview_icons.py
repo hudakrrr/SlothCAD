@@ -9,7 +9,8 @@ from PySide6.QtGui import QImage,QPainter,QFont,QColor
 from PySide6.QtWidgets import QApplication
 from icon_art import ICON_KEYS
 from ui_icons import icon
-from themes import COLORS,apply_theme
+from themes import apply_theme
+from ui_colors import COLORS
 
 
 def main():

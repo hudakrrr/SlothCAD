@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QMenu, QLabel, QListWidget, QComboBox, QDoubleSpinBox,QLineEdit,QCheckBox,QDialog,QVBoxLayout,QTableWidget,QTableWidgetItem,QPushButton,QDialogButtonBox
 from constraints import (LABELS,new_constraint,add_constraint,solve,drag,reference_value,
                          ConstraintConflict,handles,edges,point_ref,Layout,constraint_status,unfix,resolve_dimensions)
+from ui_colors import color as ui_color
 from i18n import tr
 from ui_icons import icon
 from geometry import sample
@@ -218,7 +219,7 @@ class ConstraintUI:
             self.button('Clear picks',lambda:self.start_constraint(self.constraint_kind))
             self.button('Done',lambda:self.set_tool('select'))
         if self.constraint_feedback:
-            label=QLabel(self.constraint_feedback);label.setWordWrap(True);label.setStyleSheet('color: #d65b55;');self.editor_layout.addWidget(label)
+            label=QLabel(self.constraint_feedback);label.setWordWrap(True);label.setStyleSheet('color: '+ui_color('error')+';');self.editor_layout.addWidget(label)
         constraints=self.draft.get('constraints',[])
         if constraints or active:
             self.constraint_list=QListWidget();self.constraint_list.setMaximumHeight(130)
@@ -334,8 +335,8 @@ def paint_constraints(w,p):
     entities=w.active['entities'];frame=w.active_frame;layout=Layout(entities)
     def value_of(ref):return getattr(layout,ref['kind'])(ref,layout.x)
     def screen(point):return w.project_local([point],frame)[0]
-    def line(a,b,color='#43a9c2',width=2):
-        p.setPen(QPen(QColor(color),width));p.drawLine(QPointF(*a),QPointF(*b))
+    def line(a,b,color='constraint',width=2):
+        p.setPen(QPen(QColor(w.theme_color(color)),width));p.drawLine(QPointF(*a),QPointF(*b))
     w.constraint_label_rects=[]
     chosen=getattr(w,'selected_constraint',None)
     selected=next((c for c in w.active.get('constraints',[]) if c.get('id')==chosen),None)
@@ -344,21 +345,21 @@ def paint_constraints(w,p):
         try:
             value=value_of(ref)
             if ref['kind']=='point':
-                xy=screen(value);p.setPen(QPen(QColor('#43bfd4'),2));p.setBrush(Qt.NoBrush);p.drawEllipse(QPointF(*xy),6,6)
-            elif ref['kind']=='line':line(screen(value[0]),screen(value[1]),'#43bfd4',4)
+                xy=screen(value);p.setPen(QPen(QColor(w.theme_color('selection')),2));p.setBrush(Qt.NoBrush);p.drawEllipse(QPointF(*xy),6,6)
+            elif ref['kind']=='line':line(screen(value[0]),screen(value[1]),'selection',4)
             elif ref['kind']=='circle':
                 owner=layout.entities.get(ref.get('entity'))
                 if owner is not None and owner['kind']=='arc':points=sample(owner,64)
                 else:
                     center,radius=value;angles=np.linspace(0,2*math.pi,96)
                     points=center+radius*np.column_stack((np.cos(angles),np.sin(angles)))
-                w.draw_polyline(p,w.project_local(points,frame),'#43bfd4',3)
+                w.draw_polyline(p,w.project_local(points,frame),'selection',3)
         except (ValueError,KeyError):continue
     symbols={'coincident':'○','horizontal':'H','vertical':'V','parallel':'∥','perpendicular':'⊥','equal':'=','symmetry':'↔','tangent':'T','fix':'F','midpoint':'M','concentric':'◎','collinear':'CL','point_on_object':'PO'}
     for c in w.active.get('constraints',[]):
         try:
             if c['kind']=='fix' and c['refs'][0]['kind']=='entity':
-                selected=layout.entities[c['refs'][0]['entity']];points=sample(selected);xy=screen(points[0]);p.setPen(QColor(w.theme_color('#087ba5')));w.static_text(p,float(xy[0]+7),float(xy[1]-7),'F');continue
+                selected=layout.entities[c['refs'][0]['entity']];points=sample(selected);xy=screen(points[0]);p.setPen(QColor(w.theme_color('drawing')));w.static_text(p,float(xy[0]+7),float(xy[1]-7),'F');continue
             values=[value_of(r) for r in c['refs']];ref=c['refs'][0];v=values[0]
             anchor=v if ref['kind']=='point' else (v[0]+v[1])/2 if ref['kind']=='line' else v[0]+[v[1],0]
             xy=screen(anchor)
@@ -379,9 +380,9 @@ def paint_constraints(w,p):
             rect=QRectF(x-4,y-metrics.ascent()-2,metrics.horizontalAdvance(label)+8,metrics.height()+4)
             active=c.get('id') is not None and c.get('id')==chosen
             if c['kind']=='dimension' or active:
-                fill=QColor('#f0ad45') if active else QColor(w.theme_color('#eaf0f5'));fill.setAlpha(235 if active else 215)   # the canvas colour: readable in every theme
-                p.setPen(QPen(QColor('#b96c1a' if active else w.theme_color('#087ba5')),1.2));p.setBrush(fill)
+                fill=QColor(w.theme_color('accent')) if active else QColor(w.theme_color('canvas'));fill.setAlpha(235 if active else 215)   # the canvas colour: readable in every theme
+                p.setPen(QPen(QColor(w.theme_color('accent') if active else w.theme_color('drawing')),1.2));p.setBrush(fill)
                 p.drawRoundedRect(rect,4,4);p.setBrush(Qt.NoBrush)
-            p.setPen(QColor('#10151c') if active else QColor(w.theme_color('#087ba5')));w.static_text(p,x,y,label)
+            p.setPen(QColor(w.theme_color('ontick')) if active else QColor(w.theme_color('drawing')));w.static_text(p,x,y,label)
             if c.get('id') is not None:w.constraint_label_rects.append((rect,c['id']))
         except (ValueError,KeyError,TypeError):continue

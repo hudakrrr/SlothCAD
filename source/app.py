@@ -1,8 +1,8 @@
-"""SlothCAD 0.15.9: main window, toolbars and feature editors."""
+"""SlothCAD 0.16.0: main window, toolbars and feature editors."""
 import copy
 import os
 import sys
-VERSION='0.15.9'
+VERSION='0.16.0'
 # The maximum fillet/chamfer size is searched by worker processes without blocking the window.
 LIMIT_ASYNC=os.environ.get('QT_QPA_PLATFORM','') not in ('offscreen','minimal') and os.environ.get('SLOTHCAD_SYNC_LIMITS','')!='1'
 DEFAULT_EXTRUDE_DEPTH=0.      # a new extrusion starts flat; the depth is set with the arrow or by typing
@@ -28,6 +28,7 @@ from geometry import (new_sketch,base_frame,frame_on_face,sketch_frame,regions,e
                       identifier,validate_entity,snap,axes,region_points,sample,profile_regions,regular_polygon,snap_intersections,mirror_entities,circular_entities,rectangular_entities,text_polygons)
 splash.step('Loading themes and languages…')
 from themes import load_theme,save_theme,apply_theme
+from ui_colors import color as ui_color
 from i18n import load_language,save_language,set_language,tr,localize_tree
 splash.step('Loading the 3D viewport…')
 from workspace import Workspace,prepare_scene_mesh
@@ -781,7 +782,7 @@ class Window(SpaceMouseUI,SlotUI,SketchModifyUI,AnalysisUI,SectionUI,ParametersU
         self.populate_view_selector()
         self.workspace.update();self.position_viewport_tools()
     def body_materials(self):
-        stored=self.doc.display.get('materials',{});default=copy.deepcopy(self.doc.display.get('default_material',{'color':'#4baed6','finish':'matte'}))
+        stored=self.doc.display.get('materials',{});default=copy.deepcopy(self.doc.display.get('default_material',{'finish':'matte'}))
         indices=getattr(self,'visible_body_indices',None)
         if indices is None:indices=list(range(len(self.doc.solid.val().Solids()))) if self.doc.solid else []
         materials={str(out):copy.deepcopy(stored.get(str(source),default)) for out,source in enumerate(indices)}
@@ -789,14 +790,14 @@ class Window(SpaceMouseUI,SlotUI,SketchModifyUI,AnalysisUI,SectionUI,ParametersU
 
     def appearance_dialog(self,body_id=None):
         key='default' if body_id is None else str(body_id)
-        defaults=self.doc.display.get('default_material',{'color':'#4baed6','finish':'matte'})
+        defaults=self.doc.display.get('default_material',{'finish':'matte'})
         current=copy.deepcopy(defaults if body_id is None else self.doc.display.get('materials',{}).get(key,defaults))
         title=tr('Default body appearance') if body_id is None else self.body_label(self.doc.solid,int(body_id))+' · '+tr('appearance')
         dialog=QDialog(self);dialog.setWindowTitle(title)
         layout=QFormLayout(dialog);finish=QComboBox()
         for value in ['matte','metallic','wood']:finish.addItem(tr(value),value)
         finish.setCurrentIndex(max(0,finish.findData(current.get('finish','matte'))));layout.addRow(tr('Finish'),finish)
-        color_button=QPushButton(current.get('color','#4baed6'));chosen=QColor(current.get('color','#4baed6'))
+        chosen=QColor(current.get('color') or ui_color('body'));initial=chosen;color_button=QPushButton(chosen.name())
         def choose_color():
             nonlocal chosen
             value=QColorDialog.getColor(chosen,dialog,tr('Choose body color'))
@@ -808,7 +809,9 @@ class Window(SpaceMouseUI,SlotUI,SketchModifyUI,AnalysisUI,SectionUI,ParametersU
         if buttons.button(QDialogButtonBox.Ok):buttons.button(QDialogButtonBox.Ok).setText(tr('OK'))
         if buttons.button(QDialogButtonBox.Cancel):buttons.button(QDialogButtonBox.Cancel).setText(tr('Cancel'))
         if dialog.exec()!=QDialog.Accepted:return
-        value={'color':chosen.name(),'finish':finish.currentData()}
+        value={'finish':finish.currentData()}
+        # A colour nobody chose is not stored: such a body keeps following the colour in the settings.
+        if current.get('color') or chosen!=initial:value['color']=chosen.name()
         if opacity.value()<100:value['opacity']=opacity.value()/100.
         if body_id is None:self.doc.display['default_material']=value
         else:self.doc.display.setdefault('materials',{})[key]=value
@@ -889,7 +892,7 @@ class Window(SpaceMouseUI,SlotUI,SketchModifyUI,AnalysisUI,SectionUI,ParametersU
             failed=getattr(getattr(self.doc,'build_error',None),'feature_index',None)
             if failed is not None and i>=failed:
                 # Fusion-style: the failing feature is red, later ones are not built yet.
-                b.setStyleSheet('color:#d0453f;font-weight:bold;' if i==failed else 'color:#8a8f96;')
+                b.setStyleSheet('color:'+ui_color('error')+';font-weight:bold;' if i==failed else 'color:'+ui_color('muted')+';')
                 b.setToolTip(html.escape(tr(str(self.doc.build_error)) if i==failed else tr('Not built: an earlier feature fails.'))+'<br><br>'+b.toolTip())
             self.timeline_layout.addWidget(b);self.timeline_buttons.append(b)
         self.timeline_layout.addStretch()
@@ -898,7 +901,7 @@ class Window(SpaceMouseUI,SlotUI,SketchModifyUI,AnalysisUI,SectionUI,ParametersU
         visibility=self.doc.display.get('sketches',{})
         return [(sketch,frames[id_]) for id_,sketch in sketches.items() if id_ in frames and visibility.get(id_,id_ not in consumed)]
     def historical_materials(self,solid):
-        default=copy.deepcopy(self.doc.display.get('default_material',{'color':'#4baed6','finish':'matte'}));stored=self.doc.display.get('materials',{})
+        default=copy.deepcopy(self.doc.display.get('default_material',{'finish':'matte'}));stored=self.doc.display.get('materials',{})
         count=len(solid.val().Solids()) if solid is not None else 0
         materials={str(i):copy.deepcopy(stored.get(str(i),default)) for i in range(count)};materials['default']=default
         return materials
@@ -1366,19 +1369,15 @@ Face supports use geometric matching; ambiguous references stop rebuilding.""")
         self.show_status(tr('Language setting saved.'))
 
     def appearance_settings(self):
-        dialog=QDialog(self);dialog.setWindowTitle(tr('Settings · Appearance'));layout=QVBoxLayout(dialog)
-        layout.setContentsMargins(24,24,24,24);layout.setSpacing(14)
-        layout.addWidget(QLabel(tr('SLOTHCAD  /  APPEARANCE')))
-        choice=QComboBox();choice.addItem(tr('Light'),'light');choice.addItem(tr('Dark'),'dark');choice.setCurrentIndex(max(0,choice.findData(self.theme)));layout.addWidget(choice)
-        note=QLabel(tr('Ivory or slate. Your choice is remembered for every project and the next launch.'));note.setWordWrap(True);layout.addWidget(note)
-        buttons=QDialogButtonBox(QDialogButtonBox.Save|QDialogButtonBox.Cancel);layout.addWidget(buttons)
-        if buttons.button(QDialogButtonBox.Save):buttons.button(QDialogButtonBox.Save).setText(tr('Save'))
-        if buttons.button(QDialogButtonBox.Cancel):buttons.button(QDialogButtonBox.Cancel).setText(tr('Cancel'))
-        buttons.accepted.connect(dialog.accept);buttons.rejected.connect(dialog.reject)
-        if dialog.exec()==QDialog.Accepted:self.change_theme(choice.currentData())
+        from colors_ui import AppearanceDialog
+        AppearanceDialog(self).exec()
 
     def change_theme(self,name):
-        self.theme=name;save_theme(name);apply_theme(QApplication.instance(),name);self.workspace.set_theme(name)
+        save_theme(name);self.apply_look(name)
+
+    def apply_look(self,name):
+        """Show a theme with its current colours, without storing the choice."""
+        self.theme=name;apply_theme(QApplication.instance(),name);self.workspace.set_theme(name)
         for button in self.centralWidget().findChildren(QToolButton):
             key=button.property('_icon_name')
             if key:button.setIcon(icon(key))
@@ -1387,6 +1386,8 @@ Face supports use geometric matching; ambiguous references stop rebuilding.""")
         for action in actions:
             key=action.property('_icon_name')
             if key:action.setIcon(icon(key))
+        if getattr(self,'tabs',None) is not None:
+            for index in range(self.tabs.count()):self.tabs.setTabIcon(index,icon('body'))
         self.object_tree_signature=None;self.timeline_signature=None
         self.rebuild_timeline();self.rebuild_objects();self.position_viewport_tools()
 
@@ -2544,7 +2545,7 @@ Face supports use geometric matching; ambiguous references stop rebuilding.""")
             # Like Fusion's OK button: unavailable until the required selections are made, with the reason.
             apply_button.setEnabled(False);preview_button.setEnabled(False)
             hint=QLabel(tr('Still needed:')+' '+', '.join(tr(n) for n in need));hint.setWordWrap(True);hint.setObjectName('missingHint')
-            hint.setStyleSheet('color:#c7782a;');self.editor_layout.addWidget(hint);self.widgets['missing_hint']=hint
+            hint.setStyleSheet('color:'+ui_color('accent')+';');self.editor_layout.addWidget(hint);self.widgets['missing_hint']=hint
         steps=STEPS.get(feature.get('kind'))
         if steps:
             line=QLabel(tr(steps));line.setWordWrap(True);line.setObjectName('subtle');self.editor_layout.addWidget(line);self.widgets['tool_steps']=line
